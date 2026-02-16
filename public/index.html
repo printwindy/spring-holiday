@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>甲辰新春 · 灵犀倒计时 · 北京时间校准</title>
+  <style>
+    /* 全局设计 — 深邃背景，凸显玻璃质感 */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 30% 30%, #2b2a33, #1a1922);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* 全屏画布 — 烟花舞台 (zIndex 1) */
+    #fireworks-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 主卡片 — 超细腻玻璃层 + 动态光影 */
+    .card {
+      position: relative;
+      z-index: 2;
+      max-width: 820px;
+      width: 100%;
+      background: rgba(200, 190, 210, 0.18);
+      backdrop-filter: blur(40px) saturate(200%);
+      -webkit-backdrop-filter: blur(40px) saturate(200%);
+      border-radius: 64px 64px 56px 56px;
+      box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.6),
+                  inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+                  inset 0 0 30px rgba(255, 220, 180, 0.3);
+      padding: 36px 28px 44px;
+      transform: translateY(0) scale(1);
+      animation: cardFloatIn 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+      transition: box-shadow 0.4s ease, transform 0.3s ease;
+      border: 1px solid rgba(255, 215, 200, 0.2);
+    }
+
+    .card:hover {
+      box-shadow: 0 50px 90px -15px #d44f2a30, inset 0 0 0 1px rgba(255, 180, 140, 0.4);
+      transform: scale(1.01) translateY(-4px);
+    }
+
+    @keyframes cardFloatIn {
+      0% { opacity: 0; transform: translateY(60px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* 标题 — 鎏金质感 */
+    .title-section {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .title-section h1 {
+      font-size: 3.2rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      background: linear-gradient(145deg, #fbe6d2, #f3bc9c, #fdd1b0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 8px 12px #b1471c40);
+      animation: titleGlow 3s infinite alternate;
+    }
+
+    @keyframes titleGlow {
+      0% { filter: drop-shadow(0 4px 8px #ff8855a0); }
+      100% { filter: drop-shadow(0 12px 24px #ff6a2ac0); }
+    }
+
+    /* 倒计时容器 — 数字优雅跳动 */
+    .countdown-wrapper {
+      margin: 35px 0 25px;
+    }
+
+    .countdown {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .time-unit {
+      flex: 1;
+      min-width: 90px;
+      background: rgba(30, 25, 35, 0.4);
+      border-radius: 40px;
+      padding: 20px 4px;
+      backdrop-filter: blur(25px);
+      box-shadow: 0 20px 30px -10px black, inset 0 0 0 0.5px rgba(255, 210, 170, 0.3), inset 0 0 20px #ffba7a20;
+      border: 0.5px solid rgba(255, 180, 140, 0.2);
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .time-unit:hover {
+      transform: scale(1.02);
+      border-color: rgba(255, 150, 100, 0.5);
+    }
+
+    .number {
+      font-size: 4rem;
+      font-weight: 600;
+      line-height: 1;
+      background: linear-gradient(135deg, #ffe6d5, #ffd5ba);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 30px #ff884d;
+      transition: transform 0.15s cubic-bezier(0.3, 1.2, 0.4, 1);
+      display: inline-block;
+    }
+
+    /* 数字变化时的弹跳动画 (通过js添加类) */
+    .number-pulse {
+      animation: numberPop 0.25s cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+    }
+
+    @keyframes numberPop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); text-shadow: 0 0 45px #ffaa70; }
+      100% { transform: scale(1); }
+    }
+
+    .label {
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: rgba(255, 220, 200, 0.7);
+      margin-top: 8px;
+      font-weight: 400;
+      text-shadow: 0 2px 5px black;
+    }
+
+    /* ========= 信封 & 祝福语区域 (使用网格重叠实现平滑过渡) ========= */
+    .envelope-container {
+      margin: 30px 0 20px;
+      text-align: center;
+      color: #ffefdd;
+      display: grid;
+      grid-template-areas: "stack";
+      align-items: center;
+      min-height: 280px;
+    }
+
+    .envelope-closed,
+    .envelope-open {
+      grid-area: stack;
+      transition: opacity 0.4s cubic-bezier(0.2, 0.9, 0.3, 1), transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+      backface-visibility: hidden;
+      width: 100%;
+    }
+
+    /* 未拆封的信封 (点击区域) */
+    .envelope-closed {
+      background: rgba(40, 35, 45, 0.5);
+      backdrop-filter: blur(30px);
+      border-radius: 80px;
+      padding: 40px 20px;
+      border: 1.5px solid rgba(255, 200, 150, 0.4);
+      box-shadow: 0 30px 40px -15px black, inset 0 0 40px #ffb88220;
+      cursor: pointer;
+      animation: envelopeFloat 3s infinite alternate;
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .envelope-closed:hover {
+      transform: scale(1.02) translateY(-6px);
+      border-color: rgba(255, 160, 100, 0.8);
+      box-shadow: 0 40px 50px -10px #ff8833a0, inset 0 0 50px #ffb26b40;
+    }
+
+    .envelope-closed:active {
+      transform: scale(0.98);
+    }
+
+    /* 信封退出动画：缩小并淡出到左上角 */
+    .envelope-closed.animate-out {
+      animation: envelopeDisappear 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes envelopeDisappear {
+      0% { opacity: 1; transform: scale(1) translate(0, 0); }
+      30% { opacity: 0.7; transform: scale(0.8) translate(-10px, -10px); }
+      100% { opacity: 0; transform: scale(0.3) translate(-30px, -30px); }
+    }
+
+    @keyframes envelopeFloat {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-8px); }
+    }
+
+    .envelope-icon {
+      font-size: 6rem;
+      line-height: 1;
+      filter: drop-shadow(0 8px 15px #ffae6a);
+      margin-bottom: 15px;
+    }
+
+    .envelope-closed .hint {
+      font-size: 1.5rem;
+      font-weight: 400;
+      letter-spacing: 2px;
+      background: linear-gradient(145deg, #ffe6d5, #ffd0b5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 20px #ff9f5b;
+    }
+
+    /* 打开后的祝福语列表 — iOS亚克力面板 */
+    .envelope-open {
+      background: rgba(50, 45, 55, 0.5);
+      backdrop-filter: blur(40px) saturate(200%);
+      -webkit-backdrop-filter: blur(40px) saturate(200%);
+      border-radius: 64px;
+      padding: 40px 28px;
+      border: 1px solid rgba(255, 220, 180, 0.4);
+      box-shadow: 0 30px 50px -15px black, inset 0 0 30px #ffc09020, inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+      opacity: 0;
+      transform: scale(0.8) translateY(20px);
+      pointer-events: none;
+      transition: opacity 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2), transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+
+    /* 面板进入动画：弹性放大 + 淡入 */
+    .envelope-open.animate-in {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+      transition: opacity 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2), transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+
+    .greeting-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .greeting-list li {
+      font-size: 1.6rem;
+      font-weight: 400;
+      color: #ffefdd;
+      text-shadow: 0 2px 8px #b14f1c;
+      padding: 14px 0;
+      border-bottom: 1px dashed rgba(255, 200, 150, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .greeting-list li:last-child {
+      border-bottom: none;
+    }
+
+    .greeting-list li::before {
+      content: "🧧";
+      font-size: 1.8rem;
+      filter: drop-shadow(0 2px 4px #ff9f4b);
+    }
+
+    /* ========= 弹幕模块 ========= */
+    .danmaku-section {
+      margin-top: 30px;
+      background: rgba(30, 25, 35, 0.4);
+      backdrop-filter: blur(30px) saturate(200%);
+      -webkit-backdrop-filter: blur(30px) saturate(200%);
+      border-radius: 48px;
+      padding: 24px 22px;
+      border: 1px solid rgba(255, 200, 150, 0.2);
+      box-shadow: inset 0 0 30px #ffb77310, 0 20px 30px -15px black;
+    }
+
+    .danmaku-title {
+      font-size: 1.3rem;
+      font-weight: 500;
+      color: rgba(255, 235, 215, 0.9);
+      letter-spacing: 1px;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .danmaku-title span {
+      background: rgba(255, 140, 80, 0.3);
+      padding: 4px 12px;
+      border-radius: 40px;
+      font-size: 0.9rem;
+    }
+
+    /* 弹幕列表区域 */
+    .danmaku-list {
+      max-height: 160px;
+      overflow-y: auto;
+      padding-right: 8px;
+      margin-bottom: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .danmaku-item {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+      border-radius: 40px;
+      padding: 10px 18px;
+      border: 0.5px solid rgba(255, 200, 150, 0.3);
+      color: #ffe8d4;
+      font-size: 1.1rem;
+      word-break: break-word;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+
+    .danmaku-user {
+      font-size: 0.8rem;
+      background: rgba(200, 140, 100, 0.4);
+      padding: 3px 10px;
+      border-radius: 30px;
+      color: #ffd9b5;
+      white-space: nowrap;
+    }
+
+    .danmaku-time {
+      font-size: 0.7rem;
+      color: rgba(255, 220, 190, 0.6);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    /* 输入区域 */
+    .danmaku-input-area {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .danmaku-input {
+      flex: 1;
+      min-width: 200px;
+      background: rgba(20, 20, 25, 0.6);
+      border: 0.8px solid rgba(255, 210, 170, 0.4);
+      border-radius: 50px;
+      padding: 14px 22px;
+      font-size: 1rem;
+      color: #fff0e0;
+      outline: none;
+      backdrop-filter: blur(10px);
+      transition: border 0.2s;
+    }
+
+    .danmaku-input:focus {
+      border-color: #ffa76b;
+      box-shadow: 0 0 0 3px #ff9f4b30;
+    }
+
+    .danmaku-send {
+      background: rgba(255, 140, 80, 0.8);
+      border: none;
+      border-radius: 50px;
+      padding: 14px 30px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #1e1a24;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 15px -5px #ff7733a0, 0 0 0 0.5px rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .danmaku-send:hover {
+      background: rgba(255, 120, 60, 0.9);
+      transform: scale(1.02);
+    }
+
+    .danmaku-send:active {
+      transform: scale(0.96);
+    }
+
+    /* ========= 用户列表 & 昵称设置 ========= */
+    .user-section {
+      margin-top: 20px;
+      background: rgba(30, 25, 35, 0.4);
+      backdrop-filter: blur(30px);
+      border-radius: 48px;
+      padding: 20px;
+      border: 1px solid rgba(255, 200, 150, 0.2);
+    }
+    .user-title {
+      font-size: 1.2rem;
+      color: #ffefdd;
+      margin-bottom: 12px;
+    }
+    .user-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 15px;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+    .user-item {
+      background: rgba(255, 140, 80, 0.3);
+      padding: 6px 14px;
+      border-radius: 40px;
+      font-size: 0.9rem;
+      color: #fff0e0;
+      border: 0.5px solid rgba(255, 200, 150, 0.5);
+    }
+    .user-item.self {
+      background: rgba(255, 100, 50, 0.7);
+      font-weight: 600;
+      border-color: #ffb56b;
+    }
+    .nickname-set-area {
+      display: flex;
+      gap: 10px;
+    }
+    .nickname-input {
+      flex: 1;
+      background: rgba(20, 20, 25, 0.6);
+      border: 0.8px solid rgba(255, 210, 170, 0.4);
+      border-radius: 50px;
+      padding: 10px 18px;
+      color: #fff0e0;
+      outline: none;
+    }
+    .nickname-btn {
+      background: rgba(255, 140, 80, 0.8);
+      border: none;
+      border-radius: 50px;
+      padding: 10px 22px;
+      color: #1e1a24;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .nickname-btn:hover {
+      background: rgba(255, 120, 60, 0.9);
+    }
+    .nickname-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 工具类：用于外层容器的隐藏 */
+    .hidden {
+      display: none !important;
+    }
+
+    /* 底部小字 */
+    .footnote {
+      text-align: center;
+      font-size: 0.85rem;
+      color: rgba(255, 220, 200, 0.5);
+      margin-top: 30px;
+      font-weight: 350;
+      letter-spacing: 0.5px;
+      backdrop-filter: blur(5px);
+      padding: 6px;
+      line-height: 1.6;
+    }
+
+    /* 加载提示 */
+    .time-waiting {
+      color: rgba(255, 220, 200, 0.8);
+      font-size: 1.2rem;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* 移动端适配 */
+    @media (max-width: 600px) {
+      .card { padding: 24px 16px 30px; border-radius: 48px 48px 40px 40px; }
+      .title-section h1 { font-size: 2.4rem; }
+      .number { font-size: 2.8rem; }
+      .time-unit { min-width: 70px; padding: 14px 2px; }
+      .envelope-container { min-height: 240px; }
+      .envelope-icon { font-size: 5rem; }
+      .envelope-closed .hint { font-size: 1.2rem; }
+      .greeting-list li { font-size: 1.2rem; }
+      .danmaku-input-area { flex-direction: column; align-items: stretch; }
+      .danmaku-send { text-align: center; }
+    }
+  </style>
+  <!-- 引入Socket.io客户端 -->
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+  <canvas id="fireworks-canvas"></canvas>
+
+  <div class="card">
+    <div class="title-section">
+      <h1>🌸 甲辰 · 春祉 · 跨年 🌸</h1>
+    </div>
+
+    <!-- 倒计时显示区（初始显示等待） -->
+    <div id="countdown-container" class="countdown-wrapper">
+      <div id="time-waiting" class="time-waiting">正在校准北京时间...</div>
+      <div id="countdown-display" class="countdown hidden">
+        <div class="time-unit"><span class="number" id="days">00</span><div class="label">天</div></div>
+        <div class="time-unit"><span class="number" id="hours">00</span><div class="label">时</div></div>
+        <div class="time-unit"><span class="number" id="minutes">00</span><div class="label">分</div></div>
+        <div class="time-unit"><span class="number" id="seconds">00</span><div class="label">秒</div></div>
+      </div>
+    </div>
+
+    <!-- 信封 & 祝福区域 (初始隐藏) -->
+    <div id="envelope-container" class="envelope-container hidden">
+      <div id="envelope-closed" class="envelope-closed">
+        <div class="envelope-icon">✉️</div>
+        <div class="hint">轻启新春</div>
+      </div>
+      <div id="envelope-open" class="envelope-open">
+        <ul class="greeting-list">
+          <li>岁岁常欢愉，年年皆胜意</li>
+          <li>东风随春归，发我枝上花</li>
+          <li>共欢新故岁，迎送一宵中</li>
+          <li>愿得长如此，年年物候新</li>
+          <li>新春新景开新宴，看取新年乐事绵</li>
+          <li>且将新火试新茶，诗酒趁年华</li>
+          <li>从今诸事愿，胜如旧</li>
+          <li>人生圆满，喜一年入手</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 弹幕模块 -->
+    <div class="danmaku-section">
+      <div class="danmaku-title">
+        🎊 新春弹幕 · 同屏共庆
+        <span id="online-count">0</span>
+      </div>
+      <div class="danmaku-list" id="danmaku-list"></div>
+      <div class="danmaku-input-area">
+        <input type="text" class="danmaku-input" id="danmaku-input" placeholder="写下你的新春祝福..." maxlength="50">
+        <button class="danmaku-send" id="danmaku-send">发送</button>
+      </div>
+    </div>
+
+    <!-- 用户列表 & 昵称设置 -->
+    <div class="user-section">
+      <div class="user-title">👥 在线用户 (<span id="user-count">0</span>)</div>
+      <div class="user-list" id="user-list"></div>
+      <div class="nickname-set-area">
+        <input type="text" class="nickname-input" id="nickname-input" placeholder="输入你的昵称" maxlength="20">
+        <button class="nickname-btn" id="nickname-set">设置昵称</button>
+      </div>
+    </div>
+
+    <div class="footnote">
+      ⏱️ 北京时间 · 授时中心校准 · 弹幕实时同步<br>
+      power by Kaguya.龚
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const canvas = document.getElementById('fireworks-canvas');
+      const ctx = canvas.getContext('2d');
+      const daysSpan = document.getElementById('days');
+      const hoursSpan = document.getElementById('hours');
+      const minutesSpan = document.getElementById('minutes');
+      const secondsSpan = document.getElementById('seconds');
+      const countdownDisplay = document.getElementById('countdown-display');
+      const timeWaiting = document.getElementById('time-waiting');
+      const envelopeContainer = document.getElementById('envelope-container');
+      const envelopeClosed = document.getElementById('envelope-closed');
+      const envelopeOpen = document.getElementById('envelope-open');
+
+      const danmakuList = document.getElementById('danmaku-list');
+      const danmakuInput = document.getElementById('danmaku-input');
+      const danmakuSend = document.getElementById('danmaku-send');
+      const onlineCountSpan = document.getElementById('online-count');
+      const userListDiv = document.getElementById('user-list');
+      const userCountSpan = document.getElementById('user-count');
+      const nicknameInput = document.getElementById('nickname-input');
+      const nicknameSet = document.getElementById('nickname-set');
+
+      // 状态变量
+      let timeOffset = 0;                // 北京时间偏移 (ms)
+      let targetTimestamp = 0;            // 下一个春节的北京时间戳
+      let countdownInterval = null;
+      let fireworksActive = false;
+      let particles = [];
+      let fireworksInterval = null;
+      let animationFrame = null;
+
+      // Socket.io 连接
+      const socket = io();
+
+      // 收到时间偏移量后，开始倒计时
+      socket.on('time offset', (offset) => {
+        timeOffset = offset;
+        console.log('收到时间偏移:', offset, 'ms');
+        // 隐藏等待提示，显示倒计时
+        timeWaiting.classList.add('hidden');
+        countdownDisplay.classList.remove('hidden');
+        // 设置春节目标时间 (基于北京时间)
+        setChineseNewYearTarget();
+        // 启动倒计时
+        startCountdown();
+      });
+
+      // 设置春节目标（北京时间）
+      function setChineseNewYearTarget() {
+        // 春节日期列表 (本地时间 00:00，但我们需要的是北京时间当天0点)
+        // 注意：这些日期是固定的，但时间部分设置为0点0分0秒，基于北京时间
+        const dates = [
+          new Date(2026, 1, 17, 0, 0, 0).getTime(), // 2026-02-17
+          new Date(2027, 1, 6, 0, 0, 0).getTime(),  // 2027-02-06
+          new Date(2028, 0, 26, 0, 0, 0).getTime(), // 2028-01-26
+          new Date(2029, 1, 13, 0, 0, 0).getTime(), // 2029-02-13
+          new Date(2030, 1, 3, 0, 0, 0).getTime()   // 2030-02-03
+        ];
+        // 获取当前北京时间
+        const nowBeijing = Date.now() + timeOffset;
+        // 找到第一个大于等于现在的春节
+        for (let ts of dates) {
+          if (ts > nowBeijing) {
+            targetTimestamp = ts;
+            return;
+          }
+        }
+        // 如果都过了，用最后一个（理论上不会）
+        targetTimestamp = dates[dates.length - 1];
+      }
+
+      socket.on('history', (messages) => {
+        danmakuList.innerHTML = '';
+        messages.forEach(addDanmakuToDOM);
+      });
+
+      socket.on('chat message', (msg) => {
+        addDanmakuToDOM(msg);
+      });
+
+      socket.on('users', (userList) => {
+        userCountSpan.textContent = userList.length;
+        onlineCountSpan.textContent = userList.length; // 同步弹幕标题上的数字
+        userListDiv.innerHTML = '';
+        userList.forEach(user => {
+          const item = document.createElement('span');
+          item.className = 'user-item' + (user.id === socket.id ? ' self' : '');
+          item.textContent = user.nickname;
+          userListDiv.appendChild(item);
+        });
+      });
+
+      function addDanmakuToDOM(msg) {
+        const item = document.createElement('div');
+        item.className = 'danmaku-item';
+        item.innerHTML = `
+          <span class="danmaku-user">${escapeHtml(msg.user)}</span>
+          <span class="danmaku-text">${escapeHtml(msg.text)}</span>
+          <span class="danmaku-time">${escapeHtml(msg.timestamp)}</span>
+        `;
+        danmakuList.appendChild(item);
+        danmakuList.scrollTop = danmakuList.scrollHeight;
+        if (danmakuList.children.length > 50) {
+          danmakuList.removeChild(danmakuList.children[0]);
+        }
+      }
+
+      function escapeHtml(unsafe) {
+        return unsafe.replace(/[&<>"]/g, function(m) {
+          if (m === '&') return '&amp;';
+          if (m === '<') return '&lt;';
+          if (m === '>') return '&gt;';
+          if (m === '"') return '&quot;';
+          return m;
+        });
+      }
+
+      function sendDanmaku() {
+        const text = danmakuInput.value.trim();
+        if (text === '') return;
+        socket.emit('chat message', text);
+        danmakuInput.value = '';
+      }
+
+      danmakuSend.addEventListener('click', sendDanmaku);
+      danmakuInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendDanmaku();
+      });
+
+      nicknameSet.addEventListener('click', () => {
+        const name = nicknameInput.value.trim();
+        if (name) {
+          socket.emit('set nickname', name);
+          nicknameInput.value = '';
+        }
+      });
+
+      // 烟花系统
+      function stopFireworks() {
+        if (fireworksInterval) clearInterval(fireworksInterval);
+        if (animationFrame) cancelAnimationFrame(animationFrame);
+        particles = [];
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        fireworksActive = false;
+        fireworksInterval = null;
+        animationFrame = null;
+      }
+
+      function createExplosion(centerX, centerY) {
+        if (particles.length > 2200) return;
+        const particleCount = 70 + Math.floor(Math.random() * 50);
+        const baseHue = Math.random() * 360;
+        for (let i = 0; i < particleCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 8;
+          const vx = Math.cos(angle) * speed * (0.7 + Math.random() * 0.7);
+          const vy = Math.sin(angle) * speed * (0.7 + Math.random() * 0.7) - 2.2;
+          const hue = (baseHue + 30 * (Math.random() - 0.5)) % 360;
+          const sat = 90 + Math.random() * 10;
+          const light = 60 + Math.random() * 25;
+          const color = `hsl(${hue}, ${sat}%, ${light}%)`;
+          particles.push({
+            x: centerX, y: centerY, vx, vy, size: 4 + Math.random() * 7,
+            color, life: 1.0, decay: 0.01 + Math.random() * 0.015, alpha: 1.0,
+            drag: 0.98, gravity: 0.18
+          });
+        }
+      }
+
+      function updateParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vx *= p.drag;
+          p.vy *= p.drag;
+          p.vy += p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= p.decay;
+          if (p.life <= 0.02 || p.y > canvas.height + 100 || p.x < -100 || p.x > canvas.width + 100) {
+            particles.splice(i, 1);
+          }
+        }
+      }
+
+      function drawParticles() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.globalCompositeOperation = 'lighter';
+        for (const p of particles) {
+          ctx.globalAlpha = p.life * p.alpha * 0.9;
+          ctx.beginPath();
+          const sz = p.size * p.life;
+          ctx.arc(p.x, p.y, sz, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          if (p.life > 0.5) {
+            ctx.globalAlpha = p.life * 0.4;
+            ctx.arc(p.x - p.vx*0.8, p.y - p.vy*0.8, sz*0.5, 0, Math.PI*2);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+          }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1.0;
+      }
+
+      function startFireworks() {
+        if (fireworksActive) return;
+        stopFireworks();
+        fireworksActive = true;
+        resizeCanvas();
+
+        fireworksInterval = setInterval(() => {
+          if (!fireworksActive) return;
+          const x = Math.random() * canvas.width * 0.6 + canvas.width * 0.2;
+          const y = Math.random() * canvas.height * 0.5 + canvas.height * 0.15;
+          createExplosion(x, y);
+        }, 300);
+
+        function animate() {
+          if (!fireworksActive) return;
+          updateParticles();
+          drawParticles();
+          animationFrame = requestAnimationFrame(animate);
+        }
+        animate();
+      }
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function animateNumber(element) {
+        if (!element) return;
+        element.classList.add('number-pulse');
+        setTimeout(() => element.classList.remove('number-pulse'), 250);
+      }
+
+      function handleCountdownEnd() {
+        if (countdownInterval) clearInterval(countdownInterval);
+        countdownInterval = null;
+        countdownDisplay.classList.add('hidden');
+        envelopeContainer.classList.remove('hidden');
+        envelopeClosed.classList.remove('animate-out');
+        envelopeOpen.classList.remove('animate-in');
+        envelopeClosed.style.opacity = '';
+        envelopeClosed.style.transform = '';
+        envelopeOpen.style.opacity = '';
+        envelopeOpen.style.transform = '';
+      }
+
+      function onEnvelopeClick() {
+        if (envelopeClosed.classList.contains('animate-out') || envelopeOpen.classList.contains('animate-in')) return;
+        envelopeClosed.classList.add('animate-out');
+        envelopeOpen.classList.add('animate-in');
+        startFireworks();
+        envelopeClosed.addEventListener('animationend', function onAnimEnd(e) {
+          if (e.animationName === 'envelopeDisappear') {
+            envelopeClosed.style.pointerEvents = 'none';
+            envelopeClosed.removeEventListener('animationend', onAnimEnd);
+          }
+        }, { once: true });
+      }
+
+      envelopeClosed.addEventListener('click', onEnvelopeClick);
+
+      function updateCountdownDisplay() {
+        const nowBeijing = Date.now() + timeOffset;
+        const diffMs = targetTimestamp - nowBeijing;
+
+        if (diffMs <= 0) {
+          handleCountdownEnd();
+          return;
+        }
+
+        const totalSeconds = Math.floor(diffMs / 1000);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        const dayStr = days.toString().padStart(2, '0');
+        const hourStr = hours.toString().padStart(2, '0');
+        const minStr = minutes.toString().padStart(2, '0');
+        const secStr = seconds.toString().padStart(2, '0');
+
+        if (daysSpan.textContent !== dayStr) { daysSpan.textContent = dayStr; animateNumber(daysSpan); }
+        if (hoursSpan.textContent !== hourStr) { hoursSpan.textContent = hourStr; animateNumber(hoursSpan); }
+        if (minutesSpan.textContent !== minStr) { minutesSpan.textContent = minStr; animateNumber(minutesSpan); }
+        if (secondsSpan.textContent !== secStr) { secondsSpan.textContent = secStr; animateNumber(secondsSpan); }
+      }
+
+      function startCountdown() {
+        if (countdownInterval) clearInterval(countdownInterval);
+        stopFireworks();
+        updateCountdownDisplay();
+        countdownInterval = setInterval(updateCountdownDisplay, 1000);
+      }
+
+      function init() {
+        window.addEventListener('resize', () => {
+          resizeCanvas();
+        });
+        resizeCanvas();
+
+        window.addEventListener('beforeunload', () => {
+          if (countdownInterval) clearInterval(countdownInterval);
+          stopFireworks();
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
